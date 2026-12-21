@@ -61,9 +61,11 @@ function setStatus(txt, cls) {
 }
 function extractToken(raw) {
   var q = String(raw || '').trim();
+  var mId = q.match(/^\s*ID:\s*([^\r\n]+)/im);
+  if (mId && mId[1]) return mId[1].trim();
   var m = q.match(/[?&](?:q|p)=([^&#\s]+)/i);
   if (m && m[1]) { try { return decodeURIComponent(m[1]).trim(); } catch (e) { return m[1]; } }
-  return q;
+  return q.replace(/^BISPROD:/i, '').trim();
 }
 function onQrFound(raw) {
   stopScanner();
@@ -74,13 +76,21 @@ function onQrFound(raw) {
   var rb = document.getElementById('resBox');
   rb.style.display = 'block';
 
+  var cleanTok = (SCAN_MODE === 'prod') ? tok.replace(/^BISPROD:/i, '').trim() : tok;
+  if (window.opener && !window.opener.closed) {
+    try {
+      window.opener.postMessage({ type: 'BIS_QR_SCANNED', mode: SCAN_MODE, value: cleanTok }, '*');
+      rb.innerHTML = '✅ Instant Sent!<br><small>' + cleanTok + '</small>';
+      setTimeout(function() { window.close(); }, 180);
+      return;
+    } catch (e) {}
+  }
   if (RETURN_APP && /^https?:\/\//i.test(RETURN_APP)) {
     var sep = RETURN_APP.indexOf('?') === -1 ? '?' : '&';
-    var cleanTok = (SCAN_MODE === 'prod') ? tok.replace(/^BISPROD:/i, '').trim() : tok;
     var paramName = (SCAN_MODE === 'prod') ? 'cbprod' : 'cbqr';
     var target = RETURN_APP + sep + paramName + '=' + encodeURIComponent(cleanTok);
-    rb.innerHTML = 'Redirecting to Billing...<br><small>' + tok + '</small>';
-    setTimeout(function() { window.location.href = target; }, 500);
+    rb.innerHTML = 'Redirecting to Billing...<br><small>' + cleanTok + '</small>';
+    setTimeout(function() { window.location.href = target; }, 350);
   } else {
     rb.innerHTML = '<b>Scanned Value:</b><br>' + tok +
       '<div class="btns" style="margin-top:8px;"><button class="b-green" onclick="copyText(\'' + tok.replace(/'/g, "\\'") + '\')">📋 Copy Token</button></div>';
