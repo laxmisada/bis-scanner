@@ -46,6 +46,7 @@
 <script>
 var params = new URLSearchParams(window.location.search);
 var RETURN_APP = params.get('app') || '';
+var SCAN_MODE = String(params.get('mode') || 'cust').toLowerCase();
 var facing = 'environment';
 var stream = null, timer = null, track = null, torchOn = false;
 
@@ -60,7 +61,7 @@ function setStatus(txt, cls) {
 }
 function extractToken(raw) {
   var q = String(raw || '').trim();
-  var m = q.match(/[?&]q=([^&#\s]+)/i);
+  var m = q.match(/[?&](?:q|p)=([^&#\s]+)/i);
   if (m && m[1]) { try { return decodeURIComponent(m[1]).trim(); } catch (e) { return m[1]; } }
   return q;
 }
@@ -75,7 +76,9 @@ function onQrFound(raw) {
 
   if (RETURN_APP && /^https?:\/\//i.test(RETURN_APP)) {
     var sep = RETURN_APP.indexOf('?') === -1 ? '?' : '&';
-    var target = RETURN_APP + sep + 'cbqr=' + encodeURIComponent(tok);
+    var cleanTok = (SCAN_MODE === 'prod') ? tok.replace(/^BISPROD:/i, '').trim() : tok;
+    var paramName = (SCAN_MODE === 'prod') ? 'cbprod' : 'cbqr';
+    var target = RETURN_APP + sep + paramName + '=' + encodeURIComponent(cleanTok);
     rb.innerHTML = 'Redirecting to Billing...<br><small>' + tok + '</small>';
     setTimeout(function() { window.location.href = target; }, 500);
   } else {
@@ -126,7 +129,7 @@ function toggleTorch() {
   torchOn = !torchOn;
   track.applyConstraints({ advanced: [{ torch: torchOn }] }).catch(function(){});
 }
-window.addEventListener('load', startScanner);
+window.addEventListener('load', function(){ if (SCAN_MODE === 'prod') { document.querySelector('h2').textContent = '📦 Product QR Scanner'; document.querySelector('.sub').textContent = 'Product par laga QR code green box mein rakhein'; } startScanner(); });
 </script>
 </body>
 </html>
