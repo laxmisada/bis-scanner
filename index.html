@@ -18,7 +18,7 @@
   .ok { color: #4ade80 !important; }
   .err { color: #f87171 !important; }
   .btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-  button, a.btn { flex: 1; min-width: 110px; padding: 10px 12px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; text-align: center; }
+  button, a.btn { flex: 1; min-width: 92px; padding: 10px 12px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; text-align: center; }
   .b-green { background: #16a34a; color: #fff; }
   .b-slate { background: #334155; color: #f8fafc; }
   .b-amber { background: #d97706; color: #fff; }
@@ -38,6 +38,8 @@
   <div id="resBox" class="res"></div>
   <div class="btns">
     <button type="button" class="b-slate" id="btnFlip" onclick="flipCamera()">🔄 Camera</button>
+    <input type="file" id="galIn" accept="image/*" style="display:none;" onchange="scanFromGallery(this)">
+    <button type="button" class="b-slate" id="btnGal" onclick="document.getElementById('galIn').click()">🖼️ Gallery</button>
     <button type="button" class="b-amber" id="btnTorch" onclick="toggleTorch()" style="display:none;">🔦 Flash</button>
     <button type="button" class="b-green" id="btnRetry" onclick="startScanner()" style="display:none;">↻ Dubara Scan</button>
   </div>
@@ -132,6 +134,34 @@ function startScanner() {
       setStatus('❌ Camera permission denied: ' + (e && e.message ? e.message : 'Allow karein'), 'err');
       document.getElementById('btnRetry').style.display = 'inline-block';
     });
+}
+function tryDecode_(c, im, sx, sy, sw, sh, maxDim) {
+  var ctx = c.getContext('2d'), sc = Math.min(1, maxDim / Math.max(sw, sh));
+  c.width = Math.max(1, Math.round(sw * sc)); c.height = Math.max(1, Math.round(sh * sc));
+  ctx.drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  var d = ctx.getImageData(0, 0, c.width, c.height);
+  return window.jsQR(d.data, d.width, d.height, { inversionAttempts: 'attemptBoth' });
+}
+function scanFromGallery(inp) {
+  var f = inp && inp.files && inp.files[0]; if (!f) return;
+  if (!window.jsQR) { inp.value = ''; setStatus('❌ QR decoder load nahi hua.', 'err'); return; }
+  setStatus('⏳ Gallery photo scan ho raha hai...', '');
+  var rd = new FileReader();
+  rd.onload = function(ev) {
+    var im = new Image();
+    im.onload = function() {
+      var c = document.getElementById('cv'), w = im.width, h = im.height;
+      var code = tryDecode_(c, im, 0, 0, w, h, 1600)
+        || tryDecode_(c, im, w * 0.15, h * 0.15, w * 0.7, h * 0.7, 1400)
+        || tryDecode_(c, im, 0, 0, w, h, 800);
+      inp.value = '';
+      if (code && code.data) onQrFound(code.data);
+      else setStatus('❌ Photo mein QR saaf nahi mila — clear screenshot chunein.', 'err');
+    };
+    im.onerror = function() { inp.value = ''; setStatus('❌ Photo load nahi ho saki.', 'err'); };
+    im.src = ev.target.result;
+  };
+  rd.readAsDataURL(f);
 }
 function flipCamera() { facing = (facing === 'environment') ? 'user' : 'environment'; startScanner(); }
 function toggleTorch() {
