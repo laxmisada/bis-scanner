@@ -49,6 +49,7 @@
 var params = new URLSearchParams(window.location.search);
 var RETURN_APP = params.get('app') || '';
 var SCAN_MODE = String(params.get('mode') || 'cust').toLowerCase();
+var SCAN_SID = String(params.get('sid') || '').trim();
 var facing = 'environment';
 var stream = null, timer = null, track = null, torchOn = false;
 
@@ -86,6 +87,13 @@ function onQrFound(raw) {
       setTimeout(function() { window.close(); }, 180);
       return;
     } catch (e) {}
+  }
+  if (SCAN_SID && RETURN_APP && /^https?:\/\//i.test(RETURN_APP)) {
+    var sepP = RETURN_APP.indexOf('?') === -1 ? '?' : '&';
+    var pushUrl = RETURN_APP + sepP + 'scanpush=1&sid=' + encodeURIComponent(SCAN_SID) + '&mode=' + encodeURIComponent(SCAN_MODE) + '&val=' + encodeURIComponent(cleanTok);
+    rb.innerHTML = '✅ Instant bhej diya gaya!<br><small>' + cleanTok + '</small>';
+    fetch(pushUrl, { mode: 'no-cors' }).catch(function(){}).finally(function(){ setTimeout(function(){ window.close(); }, 300); });
+    return;
   }
   if (RETURN_APP && /^https?:\/\//i.test(RETURN_APP)) {
     var sep = RETURN_APP.indexOf('?') === -1 ? '?' : '&';
